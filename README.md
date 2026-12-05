@@ -1,18 +1,15 @@
 # LiveBand
 
-An offline Windows app that listens to a live singer and plays drums,
+An offline app for Windows and Android that listens to a live singer and plays drums,
 percussion, bass and keys that follow the singer's key and tempo. Built for the
 Nigerian market: Afrobeats and worship styles first.
 
-**Status: Phase 3 built** (the band follows the key; laptop checks pending). Sing a
-phrase or two and the app finds your key, allowing for singing sharp or flat; tap the
-beat four times and an Afrobeats band comes in on the fifth: pad and piano first, then
-drums and percussion, then the bass, all in your key. Started before the key is known,
-the drums play alone and the harmony joins once it is. Move the key a semitone, swap
-major and relative minor, or make the app listen again, from the keyboard. From Phase
-2: count-in, verse and chorus with fills, tempo steering by tapping, a final hit, MIDI
-pedals. From Phase 1: the live note display and pitch graph, voice files and test
-recordings.
+**Status: automatic accompaniment path implemented.** Launch the app and sing: adaptive
+voice activity starts the band, onset autocorrelation estimates tempo, Krumhansl key
+profiles follow the melody with hysteresis, and silence fades the band out. Ballad, Pop
+and Rock styles are selected from tempo and vocal energy. Tapping, manual key changes,
+device selection, monitoring, MIDI, per-layer mutes and the latency tester remain in the
+hidden Advanced panel.
 
 ![LiveBand after hearing a few seconds of singing in G major, with the key locked](docs/images/phase3/app-key-locked.png)
 
@@ -60,11 +57,33 @@ is too slow in a Debug build.
 cmake --preset windows-release
 cmake --build --preset windows-release
 ctest --preset windows-release
+
+# after a successful Release build
+powershell -ExecutionPolicy Bypass -File tools/package_windows.ps1
 ```
 
 The app is written to `out/build/windows-release/LiveBand_artefacts/Release/`.
 Every push also builds it on GitHub Actions; see
 [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md) for downloading that build.
+
+The portable package contains `LiveBand.exe`, the AGPL/third-party notices and the
+`assets` directory. End users do not need Visual Studio, Python or the asset-fetch script.
+
+### Android
+
+The Android project is in `android/` and is built by `.github/workflows/android.yml`.
+It uses JUCE's Android audio device, requests microphone access, and unpacks the SFZ/MIDI
+assets into the app's private storage on first launch so sfizz can load them from normal
+filesystem paths. To build locally, install Android SDK 35, NDK `28.1.13356709`, CMake
+3.22.1 and run:
+
+```
+python tools/python/fetch_assets.py
+cd android
+./gradlew :app:assembleRelease
+```
+
+Pushing a `v*` tag builds the release APK and attaches it to the GitHub Release.
 
 ### Linux (development only)
 

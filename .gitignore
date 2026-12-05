@@ -4,6 +4,7 @@
 /.vs/
 CMakeUserPresets.json
 compile_commands.json
+**/.gradle/
 
 # Editors and OS
 .vscode/

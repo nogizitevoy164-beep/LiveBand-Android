@@ -162,6 +162,9 @@ void KeyEstimator::reset() noexcept
     notes_ = 0;
     locked_ = false;
     lockedKey_ = {};
+    modulationCandidate_ = {};
+    modulationSince_ = -1.0;
+    lastModulation_ = -1.0;
 }
 
 void KeyEstimator::process(double seconds, bool voiced, double midi, float rmsDb) noexcept
@@ -170,6 +173,32 @@ void KeyEstimator::process(double seconds, bool voiced, double midi, float rmsDb
         voicedSeconds_ += std::clamp(seconds - lastFrame_, 0.0, 0.05);
     lastFrame_ = seconds;
     segmenter_.process(seconds, voiced, midi, rmsDb, [this](const SungNote& note) { addNote(note); }, [this] { addPhraseEnd(); });
+
+    // A locked key is intentionally sticky, but a sustained, well-supported new tonic is
+    // allowed to move it at a phrase/section scale. This is the hysteresis that permits
+    // modulation without reacting to one wrong sung note.
+    if (locked_ && settings_.allowModulation)
+    {
+        const auto shadow = estimate();
+        const bool eligible = shadow.best.isValid() && shadow.best != lockedKey_ && shadow.margin >= settings_.modulationMargin;
+        if (!eligible)
+        {
+            modulationCandidate_ = {};
+            modulationSince_ = -1.0;
+        }
+        else if (shadow.best != modulationCandidate_)
+        {
+            modulationCandidate_ = shadow.best;
+            modulationSince_ = seconds;
+        }
+        else if (modulationSince_ >= 0.0 && seconds - modulationSince_ >= settings_.modulationStableSeconds
+                 && (lastModulation_ < 0.0 || seconds - lastModulation_ >= settings_.modulationMinIntervalSeconds))
+        {
+            lockedKey_ = modulationCandidate_;
+            lastModulation_ = seconds;
+            modulationSince_ = -1.0;
+        }
+    }
 }
 
 void KeyEstimator::fadeTo(double seconds) noexcept

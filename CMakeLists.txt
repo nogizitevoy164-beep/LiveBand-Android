@@ -31,13 +31,17 @@ add_library(liveband_core STATIC
     src/audio/Limiter.cpp
     src/audio/OnsetDetector.cpp
     src/audio/VocalAnalyzer.cpp
+    src/audio/VoiceActivityDetector.cpp
     src/audio/YinPitch.cpp
     src/music/BeatClock.cpp
     src/music/ClickTrack.cpp
     src/music/Groove.cpp
     src/music/KeyEstimator.cpp
     src/music/PatternPlayer.cpp
-    src/music/TapTempo.cpp)
+    src/music/ChordEngine.cpp
+    src/music/StyleSelector.cpp
+    src/music/TapTempo.cpp
+    src/music/TempoEstimator.cpp)
 target_include_directories(liveband_core PUBLIC src)
 target_compile_features(liveband_core PUBLIC cxx_std_20)
 target_link_libraries(liveband_core PRIVATE liveband_warnings)
@@ -61,6 +65,7 @@ if(LB_BUILD_TESTS)
         tests/DspBasicsTests.cpp
         tests/YinPitchTests.cpp
         tests/VocalAnalyzerTests.cpp
+        tests/AutomaticBandTests.cpp
         tests/ClickTrackTests.cpp
         tests/BeatClockTests.cpp
         tests/PatternPlayerTests.cpp
@@ -129,13 +134,21 @@ if(LB_BUILD_APP)
     target_compile_definitions(LiveBand PRIVATE
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
-        JUCE_ASIO=1
-        JUCE_WASAPI=1
         JUCE_DIRECTSOUND=0
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:LiveBand,JUCE_PRODUCT_NAME>"
         JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:LiveBand,JUCE_VERSION>"
-        LB_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
         $<$<CONFIG:Debug>:LB_RT_ALLOC_GUARD=1>)
+
+    if(WIN32)
+        target_compile_definitions(LiveBand PRIVATE JUCE_ASIO=1 JUCE_WASAPI=1
+            LB_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    elseif(NOT ANDROID)
+        target_compile_definitions(LiveBand PRIVATE JUCE_ASIO=0 JUCE_WASAPI=0
+            LB_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    else()
+        target_compile_definitions(LiveBand PRIVATE JUCE_ASIO=0 JUCE_WASAPI=0
+            JUCE_USE_ANDROID_OBOE=1)
+    endif()
 
     target_link_libraries(LiveBand
         PRIVATE
@@ -149,37 +162,41 @@ if(LB_BUILD_APP)
 
     # Put the instruments and grooves next to the executable, so a copied or downloaded build
     # still finds them. Downloaded samples come along if tools/python/fetch_assets.py has run.
-    add_custom_command(TARGET LiveBand POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory
-                "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-                "$<TARGET_FILE_DIR:LiveBand>/assets")
+    if(NOT ANDROID)
+        add_custom_command(TARGET LiveBand POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory
+                    "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+                    "$<TARGET_FILE_DIR:LiveBand>/assets")
+    endif()
 
-    # lb-analyze: runs the analyzer over audio files for offline evaluation (tools/python).
-    juce_add_console_app(lb-analyze PRODUCT_NAME "lb-analyze")
-    target_sources(lb-analyze PRIVATE tools/lb-analyze/Main.cpp)
-    target_compile_definitions(lb-analyze PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(lb-analyze PRIVATE
-        liveband_core
-        juce::juce_audio_formats
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+    if(NOT ANDROID)
+        # lb-analyze: runs the analyzer over audio files for offline evaluation (tools/python).
+        juce_add_console_app(lb-analyze PRODUCT_NAME "lb-analyze")
+        target_sources(lb-analyze PRIVATE tools/lb-analyze/Main.cpp)
+        target_compile_definitions(lb-analyze PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(lb-analyze PRIVATE
+            liveband_core
+            juce::juce_audio_formats
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
 
-    # lb-render: plays a style through the drum kit into a WAV file, for listening and checks.
-    juce_add_console_app(lb-render PRODUCT_NAME "lb-render")
-    target_sources(lb-render PRIVATE
-        tools/lb-render/Main.cpp
-        src/engine/GrooveLoader.cpp
-        src/engine/SfizzInstrument.cpp)
-    target_compile_definitions(lb-render PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(lb-render PRIVATE
-        liveband_core
-        sfizz::sfizz
-        juce::juce_audio_formats
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+        # lb-render: plays a style through the drum kit into a WAV file, for listening and checks.
+        juce_add_console_app(lb-render PRODUCT_NAME "lb-render")
+        target_sources(lb-render PRIVATE
+            tools/lb-render/Main.cpp
+            src/engine/GrooveLoader.cpp
+            src/engine/SfizzInstrument.cpp)
+        target_compile_definitions(lb-render PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(lb-render PRIVATE
+            liveband_core
+            sfizz::sfizz
+            juce::juce_audio_formats
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+    endif()
 
     # Engine tests: drive AudioEngine and SfizzInstrument with a fake audio device.
-    if(LB_BUILD_TESTS)
+    if(LB_BUILD_TESTS AND NOT ANDROID)
         juce_add_console_app(liveband_engine_tests PRODUCT_NAME "liveband_engine_tests")
         target_sources(liveband_engine_tests PRIVATE
             tests/engine/AudioEngineTests.cpp
@@ -200,4 +217,19 @@ if(LB_BUILD_APP)
             juce::juce_recommended_config_flags)
         catch_discover_tests(liveband_engine_tests)
     endif()
+
+    if(NOT ANDROID)
+        install(TARGETS LiveBand RUNTIME DESTINATION .)
+        install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" DESTINATION .)
+        install(FILES LICENSE README.md THIRD_PARTY.md DESTINATION .)
+    endif()
 endif()
+
+set(CPACK_PACKAGE_NAME "LiveBand")
+set(CPACK_PACKAGE_VENDOR "LiveBand")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_GENERATOR "ZIP")
+if(WIN32)
+    set(CPACK_GENERATOR "ZIP;NSIS")
+endif()
+include(CPack)

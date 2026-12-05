@@ -15,10 +15,12 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace lb
@@ -92,6 +94,7 @@ public:
     // Message thread. The band plays this style from now on (it stops first). The engine keeps
     // every style it was given until it is destroyed, so the audio thread never reads a freed one.
     void setStyle(std::unique_ptr<Style> style);
+    bool selectStyle(const std::string& name); // message thread; selects a previously loaded style
     const Style* style() const noexcept { return style_; }
     juce::String bandInstrumentName(BandPart part) const { return parts_[static_cast<std::size_t>(part)].name; }
     juce::String drumKitName() const { return bandInstrumentName(BandPart::drums); }
@@ -107,10 +110,13 @@ public:
     void setBandTempo(double samplesPerBeat) noexcept;
     void steerBand(std::int64_t sample, double samplesPerBeat) noexcept; // a beat falls on `sample`
     void setBandKey(const Key& key) noexcept; // from the next downbeat
+    void setBandChord(int root, bool minor) noexcept; // from the next bar
     void setLayerEnabled(int layer, bool enabled) noexcept;
     bool isLayerEnabled(int layer) const noexcept { return (layerMask_.load() & (1u << layer)) != 0; }
     void setPartGain(BandPart part, float linearGain) noexcept { parts_[static_cast<std::size_t>(part)].gain.store(linearGain); }
     void setDrumsGain(float linearGain) noexcept { setPartGain(BandPart::drums, linearGain); }
+    void setBandMasterGain(float linearGain) noexcept { bandMasterGain_.store(std::clamp(linearGain, 0.0f, 1.0f)); }
+    float bandMasterGain() const noexcept { return bandMasterGain_.load(std::memory_order_relaxed); }
     bool popBeatTick(BeatTick& tick) noexcept { return beatTicks_.pop(tick); }
 
     // Any thread.
@@ -130,6 +136,8 @@ public:
     bool hasFileInput() const noexcept { return !fileInput_.empty(); }
     void setInputSource(InputSource source) noexcept;
     InputSource inputSource() const noexcept { return inputSource_.load(); }
+    void setInputGain(float linearGain) noexcept { inputGain_.store(std::clamp(linearGain, 0.25f, 4.0f)); }
+    float inputGain() const noexcept { return inputGain_.load(std::memory_order_relaxed); }
     void setMonitorEnabled(bool enabled) noexcept { monitorEnabled_.store(enabled); }
     void setMonitorGain(float linearGain) noexcept { monitorGain_.store(linearGain); }
     void noteOn(int note, int velocity) noexcept;
@@ -192,7 +200,8 @@ private:
             setBandTempo,
             steerBand,
             setLayerMask,
-            setBandKey
+            setBandKey,
+            setBandChord
         };
 
         Type type = Type::noteOn;
@@ -207,6 +216,8 @@ private:
         int countInBars = 0;
         std::uint32_t mask = 0;
         std::int8_t keyIndex = -1;
+        std::int8_t chordRoot = -1;
+        bool chordMinor = false;
         std::array<BandPart, 32> routes {}; // with setStyle: the instrument of each layer
     };
 
@@ -262,6 +273,7 @@ private:
     int maxBlockSize_ = 0;
     double sampleRate_ = 0.0;
     float currentMonitorGain_ = 0.0f;
+    float currentBandMasterGain_ = 1.0f; // audio thread; ramped to the target per block
     std::size_t filePosition_ = 0;
     std::int64_t sampleTime_ = 0; // timeline position of the current callback's first sample
     bool sessionActive_ = false;
@@ -270,6 +282,8 @@ private:
     std::atomic<bool> rewindFile_ { false };
     std::atomic<bool> monitorEnabled_ { false };
     std::atomic<float> monitorGain_ { 0.7f };
+    std::atomic<float> inputGain_ { 1.0f };
+    std::atomic<float> bandMasterGain_ { 1.0f };
     std::atomic<float> inputPeak_ { 0.0f };
     std::atomic<float> outputPeak_ { 0.0f };
     std::atomic<int> activeVoices_ { 0 };

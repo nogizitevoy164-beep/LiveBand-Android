@@ -93,6 +93,7 @@ public:
     void steerToNearestBeat(std::int64_t sample, double samplesPerBeat) noexcept;
     void setLayerMask(std::uint32_t mask) noexcept { layerMask_ = mask; }
     void setKey(const Key& key) noexcept; // from the next downbeat when playing
+    void setChord(int root, bool minor) noexcept; // harmonize pitched layers from the next bar
 
     // How far the pitched layers move for a key: -6 to +5 semitones from C.
     static int transposition(const Key& key) noexcept { return key.isValid() ? (key.tonic + 6) % 12 - 6 : 0; }
@@ -152,6 +153,7 @@ private:
     void playPatternBar(const Pattern& pattern, int barInPattern, double barStart, double segmentStart, double segmentEnd,
                         std::uint32_t layers) noexcept;
     void applyKey(const Key& key) noexcept;
+    void applyChord(int root, bool minor) noexcept;
     std::uint32_t arrangementFor(int bar) const noexcept;
     void noteOn(double beat, const GrooveNote& note, bool ignoreMask) noexcept;
     void releaseDue(double untilBeat) noexcept;
@@ -167,6 +169,11 @@ private:
     Key key_;
     Key pendingKey_;
     int transpose_ = 0;
+    int chordTranspose_ = 0;
+    int chordRoot_ = -1;
+    int pendingChordRoot_ = -1;
+    bool chordMinor_ = false;
+    bool pendingChordMinor_ = false;
     bool minor_ = false;
     static constexpr int maxStages = 8;
     std::array<EntryStage, maxStages> stages_ {};

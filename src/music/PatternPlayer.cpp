@@ -31,6 +31,15 @@ void PatternPlayer::applyKey(const Key& key) noexcept
     key_ = key;
     transpose_ = transposition(key);
     minor_ = key.isValid() && key.minor;
+    if (chordRoot_ >= 0 && key_.isValid())
+        chordTranspose_ = (chordRoot_ - key_.tonic + 6) % 12 - 6;
+}
+
+void PatternPlayer::applyChord(int root, bool minor) noexcept
+{
+    chordRoot_ = root >= 0 && root < 12 ? root : -1;
+    chordMinor_ = minor;
+    chordTranspose_ = chordRoot_ >= 0 && key_.isValid() ? (chordRoot_ - key_.tonic + 6) % 12 - 6 : 0;
 }
 
 void PatternPlayer::setKey(const Key& key) noexcept
@@ -54,6 +63,19 @@ void PatternPlayer::setKey(const Key& key) noexcept
     }
 }
 
+void PatternPlayer::setChord(int root, bool minor) noexcept
+{
+    if (root < 0 || root >= 12)
+        return;
+    if (state_ == BandState::playing || state_ == BandState::ending)
+    {
+        pendingChordRoot_ = root;
+        pendingChordMinor_ = minor;
+        return;
+    }
+    applyChord(root, minor);
+}
+
 std::uint32_t PatternPlayer::arrangementFor(int bar) const noexcept
 {
     std::uint32_t mask = stageCount_ == 0 ? ~0u : 0u;
@@ -74,6 +96,8 @@ void PatternPlayer::start(std::int64_t downbeatSample, double samplesPerBeat, in
 
     resetArrangement();
     applyKey(key);
+    pendingChordRoot_ = -1;
+    applyChord(-1, false);
     pendingKey_ = {};
     const auto& plan = key.isValid() ? style_->entryKeyKnown : style_->entryKeyUnknown;
     stageCount_ = 0;
@@ -265,6 +289,11 @@ void PatternPlayer::enterBar(int bar) noexcept
             stages_[static_cast<std::size_t>(stageCount_++)] = { (bar + every - 1) / every * every, style_->afterKeyLockLayers };
             waitingForKey_ = false;
         }
+    }
+    if (pendingChordRoot_ >= 0)
+    {
+        applyChord(pendingChordRoot_, pendingChordMinor_);
+        pendingChordRoot_ = -1;
     }
     const std::uint32_t arrangement = arrangementFor(bar);
     if (bar > 0 && (arrangement & ~arrangementMask_ & entryLayers_) != 0)
@@ -468,7 +497,7 @@ void PatternPlayer::noteOn(double beat, const GrooveNote& note, bool ignoreMask)
     // same pitch, so a key change can never leave a note hanging.
     int pitch = note.note;
     if ((style_->pitchedLayers & bit) != 0)
-        pitch = std::clamp(pitch + transpose_, 0, 127);
+        pitch = std::clamp(pitch + transpose_ + chordTranspose_, 0, 127);
     const auto sounding = static_cast<std::uint8_t>(pitch);
 
     // A repeated note: release the earlier one first.

@@ -1,9 +1,13 @@
 #pragma once
 
 #include "audio/AnalysisFrame.h"
+#include "audio/VoiceActivityDetector.h"
 #include "engine/AudioEngine.h"
+#include "music/ChordEngine.h"
 #include "music/KeyEstimator.h"
+#include "music/StyleSelector.h"
 #include "music/TapTempo.h"
+#include "music/TempoEstimator.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -45,6 +49,11 @@ public:
 
     explicit BandController(AudioEngine& engine) : engine_(engine) {}
 
+    // The automatic path is the product default. It remains switchable for file-based
+    // diagnostics and for the Advanced panel.
+    void setAutomaticMode(bool enabled) noexcept;
+    bool automaticMode() const noexcept { return automaticMode_; }
+
     // A tap at `seconds` on the engine's clock (AudioEngine::now(), or a MIDI timestamp).
     TapResult tap(double seconds);
     void startStop(); // a one-bar count-in at the current tempo, or a graceful stop
@@ -69,6 +78,7 @@ public:
     // Key. analysisFrame() takes each frame from AudioEngine::popAnalysisFrame(); update()
     // is called regularly (the UI timer) to notice the band stopping.
     void analysisFrame(const AnalysisFrame& frame);
+    void beatTick(const BeatTick& tick);
     void update();
     KeyEstimator::Estimate keyEstimate() const noexcept { return keys_.estimate(); }
     Key bandKey() const noexcept { return sentKey_; } // the last key given to the band
@@ -77,19 +87,34 @@ public:
     void toggleRelativeKey();      // C major <-> A minor, locked
     void setKey(const Key& key);   // a key by hand, locked
     void setKeySettings(const KeyEstimator::Settings& settings) { keys_.setSettings(settings); }
+    TempoEstimator::Result tempoEstimate() const noexcept { return tempo_.estimate(); }
+    VoiceActivityDetector::Result voiceActivity() const noexcept { return vad_.result(); }
+    Chord chord() const noexcept { return chords_.current(); }
+    StyleKind selectedStyle() const noexcept { return styleSelector_.current(); }
 
 private:
     double samplesPerBeat(double bpm) const;
     Key currentKey() const noexcept; // the locked key, or the best guess, or none
     void sendKeyIfLocked();
+    void runAutomatic(const AnalysisFrame& frame, const TempoEstimator::Result& tempo,
+                      const VoiceActivityDetector::Result& voice);
 
     AudioEngine& engine_;
     TapTempo taps_;
     KeyEstimator keys_;
+    TempoEstimator tempo_;
+    VoiceActivityDetector vad_;
+    ChordEngine chords_;
+    StyleSelector styleSelector_;
     Key sentKey_;
     BandState lastState_ = BandState::stopped;
     double bpm_ = 100.0;
     bool pedalDown_ = false;
+    bool automaticMode_ = true;
+    bool autoStarted_ = false;
+    bool autoFadingOut_ = false;
+    float autoFadeGain_ = 1.0f;
+    double lastAnalysisSeconds_ = -1.0;
 };
 
 } // namespace lb

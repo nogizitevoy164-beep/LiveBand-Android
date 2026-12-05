@@ -1,0 +1,22 @@
+{
+  "name": "Ballad",
+  "description": "Soft pad-led accompaniment with a restrained groove.",
+  "timeSignature": [4, 4],
+  "tempo": { "default": 72, "min": 55, "max": 90 },
+  "swing": 0.5,
+  "layers": ["drums", "perc", "bass", "keys", "pad"],
+  "pitchedLayers": ["bass", "keys", "pad"],
+  "fillLayers": ["drums", "perc"],
+  "countIn": [],
+  "entry": [],
+  "ending": [],
+  "sections": [
+    { "name": "Verse", "pattern": "../afrobeats/verse.mid", "patternMinor": "../afrobeats/verse-minor.mid", "fill": "../afrobeats/fill-verse.mid" },
+    { "name": "Chorus", "pattern": "../afrobeats/chorus.mid", "patternMinor": "../afrobeats/chorus-minor.mid", "fill": "../afrobeats/fill-chorus.mid" }
+  ],
+  "stagedEntry": {
+    "keyKnown": [{ "bar": 0, "layers": ["pad", "keys"] }, { "bar": 8, "layers": ["drums", "perc"] }, { "bar": 12, "layers": ["bass"] }],
+    "keyUnknown": [],
+    "afterKeyLock": { "layers": ["bass", "keys", "pad"], "everyBars": 4 }
+  }
+}

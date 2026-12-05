@@ -7,12 +7,13 @@ namespace
 constexpr int numInputChannels = 1; // the headset mic; more can be enabled in the settings dialog
 constexpr int numOutputChannels = 2;
 
-void requestPreferredFormat(juce::AudioDeviceManager& deviceManager)
+bool requestPreferredFormat(juce::AudioDeviceManager& deviceManager, int bufferSize)
 {
     auto setup = deviceManager.getAudioDeviceSetup();
     setup.sampleRate = preferredSampleRate;
-    setup.bufferSize = preferredBufferSize;
-    deviceManager.setAudioDeviceSetup(setup, true);
+    setup.bufferSize = bufferSize;
+    return deviceManager.setAudioDeviceSetup(setup, true).isEmpty()
+           && deviceManager.getCurrentAudioDevice() != nullptr;
 }
 
 bool tryDeviceType(juce::AudioDeviceManager& deviceManager, const juce::String& typeName)
@@ -28,8 +29,10 @@ bool tryDeviceType(juce::AudioDeviceManager& deviceManager, const juce::String& 
     if (deviceManager.getCurrentAudioDevice() == nullptr)
         return false;
 
-    requestPreferredFormat(deviceManager);
-    return deviceManager.getCurrentAudioDevice() != nullptr;
+    for (const int bufferSize : { 64, preferredBufferSize, 256 })
+        if (requestPreferredFormat(deviceManager, bufferSize))
+            return true;
+    return false;
 }
 } // namespace
 
@@ -44,7 +47,7 @@ juce::String openAudioDevice(juce::AudioDeviceManager& deviceManager, const juce
 
     deviceManager.initialiseWithDefaultDevices(numInputChannels, numOutputChannels);
 
-    for (const auto* typeName : { "Windows Audio (Exclusive Mode)", "Windows Audio (Low Latency Mode)" })
+    for (const auto* typeName : { "ASIO", "Windows Audio (Exclusive Mode)", "Windows Audio (Low Latency Mode)" })
         if (tryDeviceType(deviceManager, typeName))
             return {};
 
@@ -53,7 +56,7 @@ juce::String openAudioDevice(juce::AudioDeviceManager& deviceManager, const juce
     if (deviceManager.getCurrentAudioDevice() == nullptr)
         return error.isNotEmpty() ? error : juce::String("No audio device could be opened.");
 
-    requestPreferredFormat(deviceManager);
+    requestPreferredFormat(deviceManager, preferredBufferSize);
     return {};
 }
 

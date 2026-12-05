@@ -13,10 +13,8 @@
 #include <optional>
 #include <vector>
 
-// The app window: audio settings, the band (start by tapping, sections, fills, levels, beat
-// lights, the key it follows and the overrides), voice input (mic or a file), the live note
-// and pitch view, session recording with an optional click, the latency test, a test
-// instrument, and live diagnostics.
+// The app window: a minimal automatic accompaniment surface plus a hidden Advanced panel
+// for devices, manual band controls, monitoring, recording, latency testing and diagnostics.
 class MainComponent final : public juce::Component,
                             public juce::FileDragAndDropTarget,
                             private juce::Timer,
@@ -90,6 +88,7 @@ private:
     lb::ClickSettings currentClickSettings() const;
     juce::DynamicObject::Ptr sessionMetadata();
     void updateControls();
+    void setAdvancedVisible(bool visible);
     void updateReport();
     juce::String buildReport();
     void saveDeviceState();
@@ -105,6 +104,7 @@ private:
 
     // Row 1: device and monitoring.
     juce::TextButton settingsButton_ { "Audio settings..." };
+    juce::TextButton advancedButton_ { "Дополнительно" };
     juce::ToggleButton monitorToggle_ { "Hear my voice" };
     juce::Slider monitorGainSlider_;
     juce::TextButton latencyButton_ { "Measure latency" };
@@ -112,6 +112,8 @@ private:
 
     // Band.
     juce::Label bandLabel_ { {}, "Band:" };
+    juce::Label stateIndicator_;
+    juce::Label chordLabel_;
     juce::TextButton startButton_ { "Start" };
     juce::TextButton tapButton_ { "Tap" };
     juce::Slider bandBpmSlider_;
@@ -151,6 +153,8 @@ private:
     juce::TextButton recordButton_ { "Record" };
     juce::TextButton showRecordingsButton_ { "Show recordings" };
     juce::Label recordStatus_;
+
+    bool advancedVisible_ = false;
 
     NoteDisplay noteDisplay_;
     PitchView pitchView_;

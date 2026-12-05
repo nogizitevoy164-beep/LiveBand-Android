@@ -1,0 +1,22 @@
+{
+  "name": "Pop",
+  "description": "Balanced contemporary accompaniment for mid-tempo singing.",
+  "timeSignature": [4, 4],
+  "tempo": { "default": 104, "min": 90, "max": 125 },
+  "swing": 0.54,
+  "layers": ["drums", "perc", "bass", "keys", "pad"],
+  "pitchedLayers": ["bass", "keys", "pad"],
+  "fillLayers": ["drums", "perc"],
+  "countIn": [],
+  "entry": [{ "note": 49, "velocity": 104 }],
+  "ending": [],
+  "sections": [
+    { "name": "Verse", "pattern": "../afrobeats/verse.mid", "patternMinor": "../afrobeats/verse-minor.mid", "fill": "../afrobeats/fill-verse.mid" },
+    { "name": "Chorus", "pattern": "../afrobeats/chorus.mid", "patternMinor": "../afrobeats/chorus-minor.mid", "fill": "../afrobeats/fill-chorus.mid" }
+  ],
+  "stagedEntry": {
+    "keyKnown": [{ "bar": 0, "layers": ["pad", "keys"] }, { "bar": 4, "layers": ["drums", "perc"] }, { "bar": 8, "layers": ["bass"] }],
+    "keyUnknown": [{ "bar": 0, "layers": ["drums", "perc"] }],
+    "afterKeyLock": { "layers": ["bass", "keys", "pad"], "everyBars": 4 }
+  }
+}

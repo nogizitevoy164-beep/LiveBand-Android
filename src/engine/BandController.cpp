@@ -1,5 +1,6 @@
 #include "engine/BandController.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -21,6 +22,26 @@ void BandController::styleChanged()
     if (const auto* style = engine_.style())
         bpm_ = style->defaultBpm;
     taps_.reset();
+}
+
+void BandController::setAutomaticMode(bool enabled) noexcept
+{
+    automaticMode_ = enabled;
+    auto settings = keys_.settings();
+    settings.autoLock = true;
+    settings.allowModulation = enabled;
+    settings.minVoiceSeconds = 2.0;
+    settings.modulationMargin = 0.18;
+    settings.modulationStableSeconds = 1.5;
+    settings.modulationMinIntervalSeconds = 6.0;
+    keys_.setSettings(settings);
+    if (!enabled)
+    {
+        autoStarted_ = false;
+        autoFadingOut_ = false;
+        autoFadeGain_ = 1.0f;
+        engine_.setBandMasterGain(1.0f);
+    }
 }
 
 BandController::TapResult BandController::tap(double seconds)
@@ -123,8 +144,98 @@ void BandController::analysisFrame(const AnalysisFrame& frame)
     const double rate = engine_.deviceInfo().sampleRate;
     if (rate <= 0.0)
         return;
-    keys_.process(static_cast<double>(frame.sampleTime) / rate, frame.isVoiced(), frame.midiPitch, frame.rmsDb);
+    const double seconds = static_cast<double>(frame.sampleTime) / rate;
+    keys_.process(seconds, frame.isVoiced(), frame.midiPitch, frame.rmsDb);
     sendKeyIfLocked();
+
+    const auto voice = vad_.process(seconds, frame.rmsDb, frame.isVoiced(), frame.periodicity);
+    if (voice.calibrated && engine_.inputSource() == AudioEngine::InputSource::microphone)
+        engine_.setInputGain(voice.inputGain);
+    const auto tempo = tempo_.process(seconds, frame.onsetStrength, frame.isVoiced(), frame.rmsDb);
+    if (frame.isVoiced())
+    {
+        chords_.setKey(currentKey());
+        chords_.addPitch(frame.midiPitch, std::max(0.05f, frame.periodicity));
+    }
+    if (automaticMode_)
+        runAutomatic(frame, tempo, voice);
+    lastAnalysisSeconds_ = seconds;
+}
+
+void BandController::beatTick(const BeatTick& tick)
+{
+    if (tick.beat == 0 && tick.bar >= 0)
+    {
+        chords_.setKey(currentKey());
+        const auto chord = chords_.endBar();
+        if (chord.isValid())
+            engine_.setBandChord(chord.root, chord.minor);
+    }
+}
+
+void BandController::runAutomatic(const AnalysisFrame& frame, const TempoEstimator::Result& tempo,
+                                  const VoiceActivityDetector::Result& voice)
+{
+    const auto status = engine_.bandStatus();
+    const double rate = engine_.deviceInfo().sampleRate;
+    const double seconds = static_cast<double>(frame.sampleTime) / std::max(rate, 1.0);
+    const double selectorBpm = tempo.locked ? tempo.bpm : (engine_.style() != nullptr ? engine_.style()->defaultBpm : tempo.bpm);
+    const float selectorEnergy = tempo.locked ? frame.rmsDb : -60.0f;
+    const auto selected = styleSelector_.process(seconds, selectorBpm, selectorEnergy, voice.active);
+
+    // Style changes are safe while stopped; changing a Style while playing would flush notes,
+    // so the current groove stays stable until the next automatic song.
+    if (status.state == BandState::stopped && voice.active)
+    {
+        const std::string wanted = StyleSelector::name(selected);
+        if (engine_.style() == nullptr || engine_.style()->name != wanted)
+        {
+            if (engine_.selectStyle(wanted))
+                styleChanged();
+        }
+    }
+
+    if (status.state == BandState::stopped && voice.active && !autoStarted_ && engine_.style() != nullptr && rate > 0.0)
+    {
+        const Key key = currentKey();
+        const double bpm = engine_.style()->foldTempo(tempo.bpm > 0.0 ? tempo.bpm : engine_.style()->defaultBpm);
+        double nowSample = 0.0;
+        if (engine_.sampleAtTime(engine_.now(), nowSample))
+        {
+            engine_.setBandMasterGain(0.0f);
+            engine_.startBand(static_cast<std::int64_t>(std::llround(nowSample + 0.08 * rate)),
+                              60.0 * rate / bpm, 0, 0, key);
+            autoStarted_ = true;
+            autoFadingOut_ = false;
+            autoFadeGain_ = 0.0f;
+            bpm_ = bpm;
+        }
+    }
+
+    if ((status.state == BandState::waiting || status.state == BandState::playing) && tempo.locked && rate > 0.0)
+    {
+        const double targetBpm = engine_.style() != nullptr ? engine_.style()->foldTempo(tempo.bpm) : tempo.bpm;
+        if (status.bpm <= 0.0 || std::abs(status.bpm - targetBpm) / targetBpm > 0.005)
+            engine_.setBandTempo(60.0 * rate / targetBpm);
+        bpm_ = targetBpm;
+    }
+
+    const double dt = lastAnalysisSeconds_ >= 0.0 ? std::clamp(seconds - lastAnalysisSeconds_, 0.0, 0.1) : 0.0;
+    if (autoStarted_ && !autoFadingOut_ && (status.state == BandState::waiting || status.state == BandState::playing))
+    {
+        autoFadeGain_ = std::min(1.0f, autoFadeGain_ + static_cast<float>(dt / 0.75));
+        engine_.setBandMasterGain(autoFadeGain_);
+    }
+    if (autoStarted_ && voice.stopped && !autoFadingOut_)
+    {
+        autoFadingOut_ = true;
+        engine_.stopBand();
+    }
+    if (autoFadingOut_)
+    {
+        autoFadeGain_ = std::max(0.0f, autoFadeGain_ - static_cast<float>(dt / 0.5));
+        engine_.setBandMasterGain(autoFadeGain_);
+    }
 }
 
 void BandController::update()
@@ -135,6 +246,14 @@ void BandController::update()
         // The song is over: the next one may be in another key.
         keys_.reset();
         sentKey_ = {};
+        tempo_.reset();
+        vad_.reset();
+        chords_.reset();
+        styleSelector_.reset();
+        autoStarted_ = false;
+        autoFadingOut_ = false;
+        autoFadeGain_ = 1.0f;
+        engine_.setBandMasterGain(1.0f);
     }
     lastState_ = state;
 }

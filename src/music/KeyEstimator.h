@@ -137,6 +137,10 @@ public:
         double lockMarginEnd = 0.1;
         double lockRampSeconds = 10.0; // seconds of voice by which lockMarginEnd applies
         bool autoLock = true;
+        bool allowModulation = false;
+        double modulationMargin = 0.18;
+        double modulationStableSeconds = 1.5;
+        double modulationMinIntervalSeconds = 6.0;
         double tuningDecaySeconds = 60.0;
         NoteSegmenter::Settings notes;
     };
@@ -221,6 +225,9 @@ private:
     int notes_ = 0;
     bool locked_ = false;
     Key lockedKey_;
+    Key modulationCandidate_;
+    double modulationSince_ = -1.0;
+    double lastModulation_ = -1.0;
 };
 
 } // namespace lb

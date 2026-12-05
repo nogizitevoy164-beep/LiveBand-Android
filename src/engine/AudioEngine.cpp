@@ -15,6 +15,7 @@ enum ScratchChannel
     clickChannel,
     fileChannel,
     silenceChannel,
+    calibrationChannel,
     numScratchChannels
 };
 } // namespace
@@ -61,9 +62,11 @@ bool AudioEngine::loadBandInstrument(BandPart part, const juce::File& sfzFile)
 
 void AudioEngine::setStyle(std::unique_ptr<Style> style)
 {
-    style_ = style.get();
-    if (style != nullptr)
-        styles_.push_back(std::move(style));
+    if (style == nullptr)
+        return;
+    const auto* selected = style.get();
+    styles_.push_back(std::move(style));
+    style_ = selected;
     Command command;
     command.type = Command::Type::setStyle;
     command.style = style_;
@@ -71,6 +74,25 @@ void AudioEngine::setStyle(std::unique_ptr<Style> style)
         for (std::size_t i = 0; i < style_->layers.size() && i < command.routes.size(); ++i)
             command.routes[i] = partForLayer(style_->layers[i]);
     pushCommand(command);
+}
+
+bool AudioEngine::selectStyle(const std::string& name)
+{
+    for (const auto& style : styles_)
+    {
+        if (style != nullptr && style->name == name)
+        {
+            style_ = style.get();
+            Command command;
+            command.type = Command::Type::setStyle;
+            command.style = style_;
+            for (std::size_t i = 0; i < style_->layers.size() && i < command.routes.size(); ++i)
+                command.routes[i] = partForLayer(style_->layers[i]);
+            pushCommand(command);
+            return true;
+        }
+    }
+    return false;
 }
 
 void AudioEngine::startBand(std::int64_t downbeatSample, double samplesPerBeat, int section, int countInBars, Key key) noexcept
@@ -90,6 +112,17 @@ void AudioEngine::setBandKey(const Key& key) noexcept
     Command command;
     command.type = Command::Type::setBandKey;
     command.keyIndex = static_cast<std::int8_t>(key.index());
+    pushCommand(command);
+}
+
+void AudioEngine::setBandChord(int root, bool minor) noexcept
+{
+    if (root < 0 || root >= 12)
+        return;
+    Command command;
+    command.type = Command::Type::setBandChord;
+    command.chordRoot = static_cast<std::int8_t>(root);
+    command.chordMinor = minor;
     pushCommand(command);
 }
 
@@ -265,6 +298,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
     analyzer_.reset(sampleTime_);
     clickTrack_.prepare(sampleRate_);
     currentMonitorGain_ = 0.0f;
+    currentBandMasterGain_ = bandMasterGain_.load(std::memory_order_relaxed);
 
     // A restart (possibly at a new sample rate) ends any running session; the UI notices
     // that sessionStartSample() went back to -1 and closes the files.
@@ -370,6 +404,7 @@ void AudioEngine::applyCommands() noexcept
                 player_.start(command.sample, command.samplesPerBeat, command.section, command.countInBars, Key::fromIndex(command.keyIndex));
                 break;
             case Command::Type::setBandKey:    player_.setKey(Key::fromIndex(command.keyIndex)); break;
+            case Command::Type::setBandChord:  player_.setChord(command.chordRoot, command.chordMinor); break;
             case Command::Type::stopBand:      player_.stop(); break;
             case Command::Type::stopBandNow:   player_.stopNow(); break;
             case Command::Type::nextSection:   player_.nextSection(); break;
@@ -443,7 +478,19 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
     if (voice != nullptr)
         raisePeak(inputPeak_, voice, numSamples);
 
-    analyzer_.process(voice, numSamples, [this](const AnalysisFrame& frame) {
+    const float* analysisVoice = voice;
+    if (!useFile && voice != nullptr)
+    {
+        const float gain = inputGain_.load(std::memory_order_relaxed);
+        if (std::abs(gain - 1.0f) > 1.0e-4f)
+        {
+            float* calibrated = scratch_.getWritePointer(calibrationChannel);
+            for (int i = 0; i < numSamples; ++i)
+                calibrated[i] = voice[i] * gain;
+            analysisVoice = calibrated;
+        }
+    }
+    analyzer_.process(analysisVoice, numSamples, [this](const AnalysisFrame& frame) {
         if (!analysisFrames_.push(frame))
             droppedFrames_.fetch_add(1, std::memory_order_relaxed);
     });
@@ -512,14 +559,17 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
     instrument_.render(left, right, numSamples);
     mixStereo(left, right, 1.0f, 1.0f);
 
+    const float masterGain = bandMasterGain_.load(std::memory_order_relaxed);
     for (auto& part : parts_)
     {
         if (!part.instrument.isLoaded())
             continue;
         const float gain = part.gain.load(std::memory_order_relaxed);
-        mixStereo(part.buffer.getReadPointer(0), part.buffer.getReadPointer(1), part.currentGain, gain);
+        mixStereo(part.buffer.getReadPointer(0), part.buffer.getReadPointer(1), currentBandMasterGain_ * part.currentGain,
+                  masterGain * gain);
         part.currentGain = gain;
     }
+    currentBandMasterGain_ = masterGain;
 
     // Click track, heard in the headphones only (it is not in input.wav).
     if (clickTrack_.isRunning())
