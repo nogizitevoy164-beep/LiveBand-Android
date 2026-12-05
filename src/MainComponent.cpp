@@ -1100,9 +1100,8 @@ juce::File MainComponent::findAssetsDirectory()
     const juce::File sourceTreeAssets(LB_ASSETS_DIR);
     if (sourceTreeAssets.isDirectory())
         return sourceTreeAssets;
-#else
-    return juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory().getChildFile("assets");
 #endif
+    return juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory().getChildFile("assets");
 }
 
 juce::File MainComponent::sessionsDirectory()
