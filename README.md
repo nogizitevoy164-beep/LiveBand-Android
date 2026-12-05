@@ -83,7 +83,8 @@ cd android
 ./gradlew :app:assembleRelease
 ```
 
-Pushing a `v*` tag builds the release APK and attaches it to the GitHub Release.
+Pushing a `v*` tag builds both the Android APK and the portable Windows ZIP, then attaches
+both files to the same GitHub Release.
 
 ### Linux (development only)
 
