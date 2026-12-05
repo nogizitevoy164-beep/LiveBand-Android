@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId 'ru.liveband.app'
-        minSdk 24
+        minSdk 29
         targetSdk 35
         versionCode 1
         versionName '0.1.0'
@@ -19,7 +19,7 @@ android {
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_TOOLCHAIN=clang',
-                        '-DANDROID_PLATFORM=android-24',
+                        '-DANDROID_PLATFORM=android-29',
                         '-DANDROID_STL=c++_static',
                         '-DANDROID_CPP_FEATURES=exceptions rtti',
                         '-DCMAKE_CXX_STANDARD=20',
