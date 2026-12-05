@@ -47,7 +47,15 @@ jobs:
           key: vcsl-${{ hashFiles('assets/sfz/*/samples.json') }}
 
       - name: Fetch instrument samples
-        run: python3 tools/python/fetch_assets.py
+        run: |
+          for attempt in 1 2 3; do
+            if python3 tools/python/fetch_assets.py; then
+              exit 0
+            fi
+            echo "Sample download attempt ${attempt} failed; retrying..."
+            sleep 10
+          done
+          exit 1
 
       - name: Build release APK
         working-directory: android
