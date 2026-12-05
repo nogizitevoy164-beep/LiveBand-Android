@@ -36,10 +36,14 @@ TEST_CASE("VoiceActivityDetector calibrates, opens, and releases after silence")
         active = vad.process(1.8 + i * 0.008, -16.0f, true, 0.9f);
     CHECK(active.active);
     CHECK(active.started);
+    bool released = false;
     auto stopped = active;
     for (int i = 1; i < 500; ++i)
+    {
         stopped = vad.process(1.8 + i * 0.008, -60.0f, false, 0.0f);
-    CHECK(stopped.stopped);
+        released = released || stopped.stopped;
+    }
+    CHECK(released);
     CHECK_FALSE(stopped.active);
 }
 

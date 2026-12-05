@@ -73,6 +73,9 @@ struct BandHarness
         REQUIRE(style != nullptr);
         engine.setStyle(std::move(style));
         engine.audioDeviceAboutToStart(&device);
+        // These harnesses exercise the explicit tap/key controls. The application enables
+        // automatic mode on its user-facing path, but the deterministic engine tests stay manual.
+        controller.setAutomaticMode(false);
         controller.styleChanged();
     }
 
