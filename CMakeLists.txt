@@ -120,6 +120,13 @@ if(LB_BUILD_APP)
         NEEDS_CURL        FALSE
         NEEDS_WEB_BROWSER FALSE)
 
+    # JUCE's Android Java bootstrap loads this exact native library name.
+    # Keep the desktop executable name as LiveBand, but package the Android
+    # shared library as libjuce_jni.so.
+    if(ANDROID)
+        set_target_properties(LiveBand PROPERTIES OUTPUT_NAME "juce_jni")
+    endif()
+
     target_sources(LiveBand PRIVATE
         src/Main.cpp
         src/MainComponent.cpp
