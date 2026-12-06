@@ -39,7 +39,18 @@ public:
 
     void initialise(const juce::String& commandLine) override
     {
+#if JUCE_ANDROID
+        // AudioDeviceManager requires the Android microphone permission before it
+        // opens an input device. Request it before constructing MainComponent so
+        // the automatic accompaniment can actually hear the performer.
+        juce::RuntimePermissions::request(juce::RuntimePermissions::recordAudio,
+                                          [this, commandLine](bool granted) {
+                                              juce::ignoreUnused(granted);
+                                              mainWindow_ = std::make_unique<MainWindow>(getApplicationName(), commandLine);
+                                          });
+#else
         mainWindow_ = std::make_unique<MainWindow>(getApplicationName(), commandLine);
+#endif
     }
 
     void shutdown() override
