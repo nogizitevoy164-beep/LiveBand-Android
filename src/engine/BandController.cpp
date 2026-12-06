@@ -145,6 +145,17 @@ void BandController::analysisFrame(const AnalysisFrame& frame)
     if (rate <= 0.0)
         return;
     const double seconds = static_cast<double>(frame.sampleTime) / rate;
+
+    // KeyEstimator intentionally waits for a complete sung note before it can build a
+    // reliable key histogram.  The band must not be reduced to drums during that time:
+    // use the first stable pitch as a temporary harmonic centre, then replace it with the
+    // estimator's key as soon as enough melody is available.  This is only a bootstrap;
+    // the provisional key is cleared with the rest of the song state below.
+    if (frame.isVoiced() && frame.midiPitch > 0.0 && !provisionalKey_.isValid())
+    {
+        const int pitchClass = (static_cast<int>(std::lround(frame.midiPitch)) % 12 + 12) % 12;
+        provisionalKey_ = { pitchClass, false };
+    }
     keys_.process(seconds, frame.isVoiced(), frame.midiPitch, frame.rmsDb);
     sendKeyIfLocked();
 
@@ -246,6 +257,7 @@ void BandController::update()
         // The song is over: the next one may be in another key.
         keys_.reset();
         sentKey_ = {};
+        provisionalKey_ = {};
         tempo_.reset();
         vad_.reset();
         chords_.reset();
@@ -263,7 +275,11 @@ Key BandController::currentKey() const noexcept
     const auto estimate = keys_.estimate();
     if (estimate.state == KeyEstimator::State::locked)
         return estimate.key;
-    return estimate.state == KeyEstimator::State::listening ? sentKey_ : estimate.best;
+    if (sentKey_.isValid())
+        return sentKey_;
+    if (estimate.best.isValid())
+        return estimate.best;
+    return provisionalKey_;
 }
 
 void BandController::sendKeyIfLocked()

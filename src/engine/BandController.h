@@ -94,7 +94,7 @@ public:
 
 private:
     double samplesPerBeat(double bpm) const;
-    Key currentKey() const noexcept; // the locked key, or the best guess, or none
+    Key currentKey() const noexcept; // locked/best key, or a provisional key from the first sung pitch
     void sendKeyIfLocked();
     void runAutomatic(const AnalysisFrame& frame, const TempoEstimator::Result& tempo,
                       const VoiceActivityDetector::Result& voice);
@@ -107,6 +107,7 @@ private:
     ChordEngine chords_;
     StyleSelector styleSelector_;
     Key sentKey_;
+    Key provisionalKey_;
     BandState lastState_ = BandState::stopped;
     double bpm_ = 100.0;
     bool pedalDown_ = false;

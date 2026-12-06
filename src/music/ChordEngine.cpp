@@ -45,7 +45,9 @@ void ChordEngine::setKey(const Key& key) noexcept
     if (key != key_)
     {
         key_ = key;
-        pitchClasses_.fill(0.0f);
+        // Pitch classes are absolute, not relative to the key.  Do not throw away the
+        // current bar just because the key estimator moved from its provisional guess to
+        // a better one while the singer is still holding a phrase.
         current_ = {};
     }
 }
