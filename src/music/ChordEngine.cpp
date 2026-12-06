@@ -24,8 +24,8 @@ const char* Chord::roman(const Key& key) const noexcept
 {
     if (!isValid() || !key.isValid())
         return "-";
-    static constexpr const char* majorNames[] = { "I", "ii", "iii", "IV", "V", "vi", "vii°" };
-    static constexpr const char* minorNames[] = { "i", "ii°", "III", "iv", "v", "VI", "VII" };
+    static constexpr const char* majorNames[] = { "I", "ii", "iii", "IV", "V", "vi", "vii(dim)" };
+    static constexpr const char* minorNames[] = { "i", "ii(dim)", "III", "iv", "v", "VI", "VII" };
     const int* scale = key.minor ? minorScale : majorScale;
     for (int i = 0; i < 7; ++i)
         if ((key.tonic + scale[i]) % 12 == root)

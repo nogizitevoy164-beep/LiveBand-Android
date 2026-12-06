@@ -49,6 +49,11 @@ juce::String formatDuration(double seconds)
     return juce::String(total / 60) + ":" + juce::String(total % 60).paddedLeft('0', 2);
 }
 
+juce::String ru(const char* utf8)
+{
+    return juce::String::fromUTF8(utf8);
+}
+
 void drawMeter(juce::Graphics& g, juce::Rectangle<int> area, const juce::String& label, float levelDb)
 {
     g.setColour(juce::Colours::white);
@@ -206,12 +211,12 @@ MainComponent::MainComponent()
     recordStatus_.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
 
     // Live analysis.
-    stateIndicator_.setText("СЛУШАЮ", juce::dontSendNotification);
+    stateIndicator_.setText(ru("СЛУШАЮ"), juce::dontSendNotification);
     stateIndicator_.setJustificationType(juce::Justification::centred);
     stateIndicator_.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), 30.0f, juce::Font::bold)));
     stateIndicator_.setColour(juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible(stateIndicator_);
-    chordLabel_.setText("Аккорд: —", juce::dontSendNotification);
+    chordLabel_.setText(ru("Аккорд: —"), juce::dontSendNotification);
     chordLabel_.setJustificationType(juce::Justification::centred);
     chordLabel_.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultSansSerifFontName(), 20.0f, juce::Font::plain)));
     addAndMakeVisible(chordLabel_);
@@ -272,10 +277,11 @@ void MainComponent::paint(juce::Graphics& g)
     }
 
     auto area = meterArea_;
-    drawMeter(g, area.removeFromTop(area.getHeight() / 2), engine_.inputSource() == lb::AudioEngine::InputSource::file ? (mobile ? "Файл" : "File")
-                                                                                                                            : (mobile ? "Мик" : "Mic"),
+    drawMeter(g, area.removeFromTop(area.getHeight() / 2), engine_.inputSource() == lb::AudioEngine::InputSource::file
+                                                                 ? (mobile ? ru("Файл") : juce::String("File"))
+                                                                 : (mobile ? ru("Мик") : juce::String("Mic")),
               inputLevelDb_);
-    drawMeter(g, area, mobile ? "Выход" : "Out", outputLevelDb_);
+    drawMeter(g, area, mobile ? ru("Выход") : juce::String("Out"), outputLevelDb_);
 }
 
 void MainComponent::resized()
@@ -284,7 +290,7 @@ void MainComponent::resized()
     {
         auto area = getLocalBounds().reduced(12, 8);
         auto header = area.removeFromTop(46);
-        advancedButton_.setButtonText("Аудио");
+        advancedButton_.setButtonText(ru("Аудио"));
         advancedButton_.setBounds(header.removeFromRight(76).reduced(3));
         header.removeFromRight(8);
         stateIndicator_.setFont(juce::Font(juce::FontOptions(22.0f, juce::Font::bold)));
@@ -307,7 +313,7 @@ void MainComponent::resized()
 
         auto action = area.removeFromBottom(44);
         startButton_.setVisible(true);
-        startButton_.setButtonText(engine_.bandStatus().state == lb::BandState::stopped ? "Запустить" : "Остановить");
+        startButton_.setButtonText(engine_.bandStatus().state == lb::BandState::stopped ? ru("Запустить") : ru("Остановить"));
         startButton_.setBounds(action.removeFromLeft(150));
         advancedButton_.setVisible(true);
         pitchView_.setBounds(area);
@@ -893,7 +899,7 @@ void MainComponent::updateControls()
 void MainComponent::setAdvancedVisible(bool visible)
 {
     advancedVisible_ = visible;
-    advancedButton_.setButtonText(visible ? "Скрыть" : "Дополнительно");
+    advancedButton_.setButtonText(visible ? ru("Скрыть") : ru("Дополнительно"));
     const std::array<juce::Component*, 34> advanced {
         &settingsButton_, &monitorToggle_, &monitorGainSlider_, &latencyButton_, &loadButton_,
         &bandLabel_, &startButton_, &tapButton_, &bandBpmSlider_, &sectionBox_, &nextButton_, &fillButton_,
@@ -1384,21 +1390,21 @@ void MainComponent::updateBand()
     beatLamps_.setBeat(heardTick_ ? &*heardTick_ : nullptr, secondsSinceBeat);
     beatLamps_.setStatus(bandStatusText(status));
     keyStatus_.setText(keyStatusText(status), juce::dontSendNotification);
-    const char* states[] = { "СЛУШАЮ", "ВСТУПЛЕНИЕ", "ИГРАЕТ", "ЗАТИХАНИЕ" };
+    const juce::String states[] = { ru("СЛУШАЮ"), ru("ВСТУПЛЕНИЕ"), ru("ИГРАЕТ"), ru("ЗАТИХАНИЕ") };
     const int stateIndex = std::clamp(static_cast<int>(status.state), 0, 3);
     stateIndicator_.setText(states[stateIndex], juce::dontSendNotification);
     const auto chord = band_.chord();
     const auto key = band_.bandKey().isValid() ? band_.bandKey() : band_.keyEstimate().best;
     chordLabel_.setText(chord.isValid() && key.isValid()
-                            ? "Аккорд: " + juce::String(chord.roman(key)) + "   " + juce::String(status.bpm, 1) + " BPM"
-                            : "Аккорд: —   " + juce::String(status.bpm > 0.0 ? status.bpm : band_.tempoBpm(), 1) + " BPM",
+                            ? ru("Аккорд: ") + juce::String(chord.roman(key)) + "   " + juce::String(status.bpm, 1) + " BPM"
+                            : ru("Аккорд: —   ") + juce::String(status.bpm > 0.0 ? status.bpm : band_.tempoBpm(), 1) + " BPM",
                         juce::dontSendNotification);
     const bool locked = band_.keyEstimate().state == lb::KeyEstimator::State::locked;
     lockButton_.setButtonText(locked ? "Listen again" : "Lock");
     relativeButton_.setButtonText(band_.bandKey().isValid() && band_.bandKey().minor ? "Relative major" : "Relative minor");
 
     const bool running = status.state != lb::BandState::stopped;
-    startButton_.setButtonText(isMobileLayout(*this) ? (running ? "Остановить" : "Запустить") : (running ? "Stop" : "Start"));
+    startButton_.setButtonText(isMobileLayout(*this) ? (running ? ru("Остановить") : ru("Запустить")) : (running ? "Stop" : "Start"));
     if (!bandBpmSlider_.isMouseButtonDown())
     {
         const double bpm = running && status.bpm > 0.0 ? status.bpm : band_.tempoBpm();
@@ -1416,9 +1422,9 @@ juce::String MainComponent::bandStatusText(const lb::AudioEngine::BandStatus& st
         return bandProblem_;
     const auto* style = engine_.style();
     if (style == nullptr)
-        return "Стиль не загружен.";
+        return ru("Стиль не загружен.");
     if (engine_.deviceInfo().sampleRate <= 0.0)
-        return "Нет аудиоустройства.";
+        return ru("Нет аудиоустройства.");
 
     const auto sectionName = [&](int index) {
         return index >= 0 && index < static_cast<int>(style->sections.size()) ? juce::String(style->sections[static_cast<std::size_t>(index)].name)
@@ -1432,22 +1438,22 @@ juce::String MainComponent::bandStatusText(const lb::AudioEngine::BandStatus& st
             if (taps > 0)
                 return "Tap " + juce::String(taps) + " of " + juce::String(lb::BandController::tapsToStart) + "...";
             if (missingKitSamples_ > 0)
-                return "Установлен только kick; нужны звуки ударных.";
+                return ru("Установлен только kick; нужны звуки ударных.");
             if (missingPianoSamples_ > 0)
-                return "Не установлены сэмплы пианино.";
-            return band_.automaticMode() ? "Готово. Спойте — темп и стиль определятся автоматически."
-                                         : "Готово. Четыре раза нажмите Space для старта.";
+                return ru("Не установлены сэмплы пианино.");
+            return band_.automaticMode() ? ru("Готово. Спойте — темп и стиль определятся автоматически.")
+                                         : ru("Готово. Четыре раза нажмите Space для старта.");
         }
         case lb::BandState::waiting:
-            return "Вступление...";
+            return ru("Вступление...");
         case lb::BandState::ending:
-            return "Затихание";
+            return ru("Затихание");
         case lb::BandState::playing:
             break;
     }
 
     if (heardTick_ && (heardTick_->flags & lb::BeatTick::countIn) != 0)
-        return "Счёт, " + juce::String(juce::roundToInt(status.bpm)) + " BPM";
+        return ru("Счёт, ") + juce::String(juce::roundToInt(status.bpm)) + " BPM";
     juce::String text = sectionName(status.section);
     if (heardTick_ && heardTick_->bar >= 0)
         text << ", bar " << (heardTick_->bar + 1);
@@ -1466,7 +1472,7 @@ juce::String MainComponent::keyStatusText(const lb::AudioEngine::BandStatus& sta
     const auto percent = [](double share) { return juce::String(juce::roundToInt(100.0 * std::clamp(share, 0.0, 1.0))) + " %"; };
     const auto tuning = [&] {
         const int cents = juce::roundToInt(estimate.tuningCents);
-        return estimate.notes > 0 && std::abs(cents) >= 5 ? "  — певец " + juce::String(cents > 0 ? "+" : "") + juce::String(cents) + " центов"
+        return estimate.notes > 0 && std::abs(cents) >= 5 ? ru("  — певец ") + juce::String(cents > 0 ? "+" : "") + juce::String(cents) + ru(" центов")
                                                            : juce::String();
     };
 
@@ -1475,22 +1481,22 @@ juce::String MainComponent::keyStatusText(const lb::AudioEngine::BandStatus& sta
     switch (estimate.state)
     {
         case State::listening:
-            text = band.isValid() ? juce::String(band.name()) + " — слушаю снова" : juce::String("Слушаю: спойте фразу");
+            text = band.isValid() ? juce::String(band.name()) + ru(" — слушаю снова") : ru("Слушаю: спойте фразу");
             break;
         case State::guessing:
         case State::confident:
-            text = band.isValid() ? juce::String(band.name()) + " — слышу " : juce::String("Слышу ");
+            text = band.isValid() ? juce::String(band.name()) + ru(" — слышу ") : ru("Слышу ");
             text << estimate.best.name() << " (" << percent(estimate.confidence) << ")";
             break;
         case State::locked:
-            text = juce::String(estimate.key.name()) + " — зафиксировано";
+            text = juce::String(estimate.key.name()) + ru(" — зафиксировано");
             if (estimate.best.isValid() && estimate.best != estimate.key)
-                text << ", слышу " << estimate.best.name();
+                text << ru(", слышу ") << estimate.best.name();
             break;
     }
     // The band changes key on its next downbeat.
     if (status.state == lb::BandState::playing && band.isValid() && status.key.isValid() && status.key != band)
-        text << " — " << band.name() << " со следующего такта";
+        text << ru(" — ") << band.name() << ru(" со следующего такта");
     return text + tuning();
 }
 

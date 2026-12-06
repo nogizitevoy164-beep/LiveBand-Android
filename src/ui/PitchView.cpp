@@ -4,6 +4,14 @@
 
 #include <algorithm>
 
+namespace
+{
+juce::String ru(const char* utf8)
+{
+    return juce::String::fromUTF8(utf8);
+}
+}
+
 PitchView::PitchView()
     : frames_(capacity)
 {
@@ -54,11 +62,11 @@ void PitchView::paint(juce::Graphics& g)
     }
 
     g.setColour(juce::Colours::white.withAlpha(0.6f));
-    g.drawText("сила атаки", odfArea.reduced(4, 0), juce::Justification::topLeft);
+    g.drawText(ru("сила атаки"), odfArea.reduced(4, 0), juce::Justification::topLeft);
     g.setColour(juce::Colours::orange);
-    g.drawText("| атака (спектр)", odfArea.reduced(4, 0).translated(92.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText(ru("| атака (спектр)"), odfArea.reduced(4, 0).translated(92.0f, 0.0f), juce::Justification::topLeft);
     g.setColour(juce::Colour(0xffce93d8));
-    g.drawText("| атака (голос)", odfArea.reduced(4, 0).translated(194.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText(ru("| атака (голос)"), odfArea.reduced(4, 0).translated(194.0f, 0.0f), juce::Justification::topLeft);
 
     if (count_ == 0)
         return;

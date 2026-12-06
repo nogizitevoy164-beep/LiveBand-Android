@@ -4,6 +4,14 @@
 
 #include <cmath>
 
+namespace
+{
+juce::String ru(const char* utf8)
+{
+    return juce::String::fromUTF8(utf8);
+}
+}
+
 void NoteDisplay::addFrame(const lb::AnalysisFrame& frame)
 {
     if (frame.isVoiced() && frame.midiPitch > 0.0f)
@@ -53,8 +61,8 @@ void NoteDisplay::paint(juce::Graphics& g)
     g.setColour(juce::Colours::white.withAlpha(showing ? 0.9f : 0.5f));
     g.setFont(juce::Font(juce::FontOptions(14.0f)));
     const int wholeCents = juce::roundToInt(cents);
-    const auto details = showing ? juce::String(wholeCents >= 0 ? "+" : "") + juce::String(wholeCents) + " центов   " + juce::String(frequencyHz_, 1)
-                                       + " Гц   ясность " + juce::String(juce::roundToInt(periodicity_ * 100.0f)) + "%"
-                                 : juce::String("слушаю...");
+    const auto details = showing ? juce::String(wholeCents >= 0 ? "+" : "") + juce::String(wholeCents) + ru(" центов   ") + juce::String(frequencyHz_, 1)
+                                       + ru(" Гц   ясность ") + juce::String(juce::roundToInt(periodicity_ * 100.0f)) + "%"
+                                 : ru("слушаю...");
     g.drawText(details, area.removeFromTop(22), juce::Justification::centred);
 }
