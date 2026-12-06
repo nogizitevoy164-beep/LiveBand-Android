@@ -53,8 +53,8 @@ void NoteDisplay::paint(juce::Graphics& g)
     g.setColour(juce::Colours::white.withAlpha(showing ? 0.9f : 0.5f));
     g.setFont(juce::Font(juce::FontOptions(14.0f)));
     const int wholeCents = juce::roundToInt(cents);
-    const auto details = showing ? juce::String(wholeCents >= 0 ? "+" : "") + juce::String(wholeCents) + " cents   " + juce::String(frequencyHz_, 1)
-                                       + " Hz   clarity " + juce::String(juce::roundToInt(periodicity_ * 100.0f)) + "%"
-                                 : juce::String("listening...");
+    const auto details = showing ? juce::String(wholeCents >= 0 ? "+" : "") + juce::String(wholeCents) + " центов   " + juce::String(frequencyHz_, 1)
+                                       + " Гц   ясность " + juce::String(juce::roundToInt(periodicity_ * 100.0f)) + "%"
+                                 : juce::String("слушаю...");
     g.drawText(details, area.removeFromTop(22), juce::Justification::centred);
 }

@@ -54,11 +54,11 @@ void PitchView::paint(juce::Graphics& g)
     }
 
     g.setColour(juce::Colours::white.withAlpha(0.6f));
-    g.drawText("onset strength", odfArea.reduced(4, 0), juce::Justification::topLeft);
+    g.drawText("сила атаки", odfArea.reduced(4, 0), juce::Justification::topLeft);
     g.setColour(juce::Colours::orange);
-    g.drawText("| onset (spectrum)", odfArea.reduced(4, 0).translated(100.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText("| атака (спектр)", odfArea.reduced(4, 0).translated(92.0f, 0.0f), juce::Justification::topLeft);
     g.setColour(juce::Colour(0xffce93d8));
-    g.drawText("| onset (pitch)", odfArea.reduced(4, 0).translated(220.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText("| атака (голос)", odfArea.reduced(4, 0).translated(194.0f, 0.0f), juce::Justification::topLeft);
 
     if (count_ == 0)
         return;

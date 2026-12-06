@@ -67,6 +67,19 @@ void drawMeter(juce::Graphics& g, juce::Rectangle<int> area, const juce::String&
     g.drawText(levelDb <= meterFloorDb ? juce::String("silent") : juce::String(levelDb, 1) + " dB",
                valueArea, juce::Justification::centredRight);
 }
+
+bool isMobileLayout(const juce::Component& component) noexcept
+{
+    return JUCE_ANDROID || component.getWidth() < 720;
+}
+
+void drawMobileCard(juce::Graphics& g, juce::Rectangle<int> bounds)
+{
+    if (bounds.isEmpty())
+        return;
+    g.setColour(juce::Colour(0xff1a222a));
+    g.fillRoundedRectangle(bounds.toFloat(), 14.0f);
+}
 } // namespace
 
 MainComponent::MainComponent()
@@ -99,7 +112,12 @@ MainComponent::MainComponent()
         addAndMakeVisible(button);
     }
     settingsButton_.onClick = [this] { showAudioSettings(); };
-    advancedButton_.onClick = [this] { setAdvancedVisible(!advancedVisible_); };
+    advancedButton_.onClick = [this] {
+        if (isMobileLayout(*this))
+            showAudioSettings();
+        else
+            setAdvancedVisible(!advancedVisible_);
+    };
     latencyButton_.onClick = [this] { confirmLatencyTest(); };
     loadButton_.onClick = [this] { chooseInstrument(); };
     loadVoiceButton_.onClick = [this] { chooseVoiceFile(); };
@@ -234,16 +252,78 @@ MainComponent::~MainComponent()
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    const bool mobile = isMobileLayout(*this);
+    g.fillAll(mobile ? juce::Colour(0xff0e1419) : getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+
+    if (mobile)
+    {
+        auto cards = getLocalBounds().reduced(12, 8);
+        drawMobileCard(g, cards.removeFromTop(46));
+        cards.removeFromTop(6);
+        drawMobileCard(g, cards.removeFromTop(76));
+        cards.removeFromTop(4);
+        drawMobileCard(g, cards.removeFromTop(52));
+        cards.removeFromTop(8);
+        drawMobileCard(g, cards.removeFromTop(126));
+    }
 
     auto area = meterArea_;
-    drawMeter(g, area.removeFromTop(area.getHeight() / 2), engine_.inputSource() == lb::AudioEngine::InputSource::file ? "File" : "Mic",
+    drawMeter(g, area.removeFromTop(area.getHeight() / 2), engine_.inputSource() == lb::AudioEngine::InputSource::file ? (mobile ? "Файл" : "File")
+                                                                                                                            : (mobile ? "Мик" : "Mic"),
               inputLevelDb_);
-    drawMeter(g, area, "Out", outputLevelDb_);
+    drawMeter(g, area, mobile ? "Выход" : "Out", outputLevelDb_);
 }
 
 void MainComponent::resized()
 {
+    if (isMobileLayout(*this))
+    {
+        auto area = getLocalBounds().reduced(12, 8);
+        auto header = area.removeFromTop(46);
+        advancedButton_.setButtonText("Аудио");
+        advancedButton_.setBounds(header.removeFromRight(76).reduced(3));
+        header.removeFromRight(8);
+        stateIndicator_.setFont(juce::Font(juce::FontOptions(22.0f, juce::Font::bold)));
+        stateIndicator_.setBounds(header);
+
+        area.removeFromTop(6);
+        auto summary = area.removeFromTop(44);
+        chordLabel_.setFont(juce::Font(juce::FontOptions(18.0f, juce::Font::plain)));
+        chordLabel_.setBounds(summary.removeFromLeft(summary.getWidth() - 136));
+        beatLamps_.setBounds(summary.removeFromRight(132));
+        keyStatus_.setVisible(true);
+        keyStatus_.setBounds(area.removeFromTop(28));
+
+        area.removeFromTop(4);
+        meterArea_ = area.removeFromTop(52);
+        area.removeFromTop(8);
+
+        noteDisplay_.setBounds(area.removeFromTop(126));
+        area.removeFromTop(8);
+
+        auto action = area.removeFromBottom(44);
+        startButton_.setVisible(true);
+        startButton_.setButtonText(engine_.bandStatus().state == lb::BandState::stopped ? "Запустить" : "Остановить");
+        startButton_.setBounds(action.removeFromLeft(150));
+        advancedButton_.setVisible(true);
+        pitchView_.setBounds(area);
+
+        // The automatic path needs no desktop control strip on a phone.  The compact
+        // Audio button opens the device chooser when a different input is needed.
+        const std::array<juce::Component*, 39> mobileHidden {
+            &settingsButton_, &monitorToggle_, &monitorGainSlider_, &latencyButton_, &loadButton_,
+            &bandLabel_, &tapButton_, &bandBpmSlider_, &sectionBox_, &nextButton_, &fillButton_,
+            &drumsToggle_, &percToggle_, &bassToggle_, &keysToggle_, &padToggle_, &bandGainLabel_,
+            &keyLabel_, &lockButton_, &keyDownButton_, &keyUpButton_, &relativeButton_, &voiceLabel_,
+            &micButton_, &fileButton_, &loadVoiceButton_, &voiceFileLabel_, &recordLabel_, &bpmSlider_,
+            &meterBox_, &tempoBox_, &clickToggle_, &recordButton_, &showRecordingsButton_, &recordStatus_,
+            &resetButton_, &copyButton_, &hint_, &report_
+        };
+        for (auto* component : mobileHidden)
+            component->setVisible(false);
+        return;
+    }
+
     auto area = getLocalBounds().reduced(12);
     const auto gap = [](juce::Rectangle<int>& row, int width) { row.removeFromLeft(width); };
 
@@ -1314,7 +1394,7 @@ void MainComponent::updateBand()
     relativeButton_.setButtonText(band_.bandKey().isValid() && band_.bandKey().minor ? "Relative major" : "Relative minor");
 
     const bool running = status.state != lb::BandState::stopped;
-    startButton_.setButtonText(running ? "Stop" : "Start");
+    startButton_.setButtonText(isMobileLayout(*this) ? (running ? "Остановить" : "Запустить") : (running ? "Stop" : "Start"));
     if (!bandBpmSlider_.isMouseButtonDown())
     {
         const double bpm = running && status.bpm > 0.0 ? status.bpm : band_.tempoBpm();

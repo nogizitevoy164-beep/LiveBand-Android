@@ -12,12 +12,24 @@ public:
                          juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(ResizableWindow::backgroundColourId),
                          DocumentWindow::allButtons)
     {
+#if JUCE_ANDROID
+        // Android uses the compact in-app header.  A native desktop title bar makes the
+        // old wide layout appear clipped on portrait screens.
+        setUsingNativeTitleBar(false);
+        setResizable(false, false);
+#else
         setUsingNativeTitleBar(true);
+#endif
         auto* content = new MainComponent();
         setContentOwned(content, true);
         content->handleCommandLine(commandLine);
+#if JUCE_ANDROID
+        setResizable(false, false);
+        setFullScreen(true);
+#else
         setResizable(true, true);
         centreWithSize(getWidth(), getHeight());
+#endif
         setVisible(true);
     }
 
