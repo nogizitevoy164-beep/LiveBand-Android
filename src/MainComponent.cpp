@@ -70,7 +70,11 @@ void drawMeter(juce::Graphics& g, juce::Rectangle<int> area, const juce::String&
 
 bool isMobileLayout(const juce::Component& component) noexcept
 {
-    return JUCE_ANDROID || component.getWidth() < 720;
+#if JUCE_ANDROID
+    return true;
+#else
+    return component.getWidth() < 720;
+#endif
 }
 
 void drawMobileCard(juce::Graphics& g, juce::Rectangle<int> bounds)
