@@ -38,7 +38,11 @@ VoiceActivityDetector::Result VoiceActivityDetector::process(double seconds, flo
     }
     loudestDb_ = std::max(loudestDb_ * 0.995f, rmsDb);
     const float gate = std::max(static_cast<float>(settings_.absoluteGateDb), noiseFloorDb_ + static_cast<float>(settings_.thresholdDb));
-    const bool candidate = rmsDb >= gate && (pitched || periodicity >= 0.45f);
+    // Speech contains unvoiced consonants and can briefly defeat a pitch detector.  A
+    // clearly energetic syllable is still voice, so it may start the band; the adaptive
+    // gate above keeps ordinary room noise from doing the same.
+    const bool energeticSpeech = rmsDb >= gate + 6.0f;
+    const bool candidate = rmsDb >= gate && (pitched || periodicity >= 0.45f || energeticSpeech);
 
     if (candidate)
     {

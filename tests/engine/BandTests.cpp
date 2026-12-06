@@ -465,6 +465,24 @@ std::vector<float> twinkleInD()
 }
 } // namespace
 
+TEST_CASE("Band: automatic voice starts harmony before the key is fully locked")
+{
+    BandHarness h(true, true);
+    h.controller.setAutomaticMode(true);
+    h.engine.setFileInput(twinkleInD(), "automatic vocal melody");
+    h.engine.setInputSource(lb::AudioEngine::InputSource::file);
+    h.keepOutput = false;
+
+    h.runUntil(4.0);
+
+    // The first voiced pitch is enough to bootstrap a temporary harmonic centre.  The
+    // accompaniment must not remain a drums-only click while the key estimator is still
+    // waiting for a complete phrase.
+    CHECK(h.engine.bandStatus().state != lb::BandState::stopped);
+    CHECK(h.engine.bandStatus().key.isValid());
+    CHECK((h.engine.bandStatus().layers & (1u << keysLayer | 1u << padLayer)) != 0u);
+}
+
 TEST_CASE("Band: a sung melody locks the key, and the band comes in on it with the staged entry")
 {
     BandHarness h(true, true);

@@ -146,7 +146,7 @@ TempoEstimator::Result TempoEstimator::process(double seconds, float onsetStreng
 
     // OnsetDetector and pitch onset already combine spectral and melodic evidence.  Requiring
     // either voiced energy or a clearly strong onset rejects keyboard/room noise in file mode.
-    if (onsetStrength > 0.0f && (voiced || (rmsDb > -24.0f && onsetStrength > 0.35f)))
+    if (onsetStrength > 0.0f && (voiced || (rmsDb > -30.0f && onsetStrength > 0.25f)))
         addOnset(seconds, onsetStrength);
 
     if (onsetStrength > 0.0f || lastUpdate_ < 0.0 || seconds - lastUpdate_ > 0.25)

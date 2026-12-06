@@ -177,7 +177,8 @@ void BandController::beatTick(const BeatTick& tick)
 {
     if (tick.beat == 0 && tick.bar >= 0)
     {
-        chords_.setKey(currentKey());
+        const auto key = currentKey();
+        chords_.setKey(key.isValid() ? key : (automaticMode_ ? accompanimentKey() : key));
         const auto chord = chords_.endBar();
         if (chord.isValid())
             engine_.setBandChord(chord.root, chord.minor);
@@ -208,7 +209,7 @@ void BandController::runAutomatic(const AnalysisFrame& frame, const TempoEstimat
 
     if (status.state == BandState::stopped && voice.active && !autoStarted_ && engine_.style() != nullptr && rate > 0.0)
     {
-        const Key key = currentKey();
+        const Key key = accompanimentKey();
         const double bpm = engine_.style()->foldTempo(tempo.bpm > 0.0 ? tempo.bpm : engine_.style()->defaultBpm);
         double nowSample = 0.0;
         if (engine_.sampleAtTime(engine_.now(), nowSample))
@@ -280,6 +281,16 @@ Key BandController::currentKey() const noexcept
     if (estimate.best.isValid())
         return estimate.best;
     return provisionalKey_;
+}
+
+Key BandController::accompanimentKey() const noexcept
+{
+    if (const auto key = currentKey(); key.isValid())
+        return key;
+
+    // Unvoiced speech has rhythm and energy but no trustworthy pitch class.  C major is
+    // only a temporary harmonic centre: a later sung phrase replaces it on a downbeat.
+    return { 0, false };
 }
 
 void BandController::sendKeyIfLocked()

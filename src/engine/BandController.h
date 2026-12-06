@@ -95,6 +95,7 @@ public:
 private:
     double samplesPerBeat(double bpm) const;
     Key currentKey() const noexcept; // locked/best key, or a provisional key from the first sung pitch
+    Key accompanimentKey() const noexcept; // a neutral harmonic centre keeps speech musical before pitch locks
     void sendKeyIfLocked();
     void runAutomatic(const AnalysisFrame& frame, const TempoEstimator::Result& tempo,
                       const VoiceActivityDetector::Result& voice);

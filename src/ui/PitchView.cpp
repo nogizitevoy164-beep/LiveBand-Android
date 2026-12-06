@@ -61,12 +61,20 @@ void PitchView::paint(juce::Graphics& g)
         }
     }
 
+    const bool compactLegend =
+#if JUCE_ANDROID
+        true;
+#else
+        getWidth() < 720;
+#endif
     g.setColour(juce::Colours::white.withAlpha(0.6f));
-    g.drawText(ru("сила атаки"), odfArea.reduced(4, 0), juce::Justification::topLeft);
+    g.drawText(ru(compactLegend ? "Атака" : "сила атаки"), odfArea.reduced(4, 0), juce::Justification::topLeft);
     g.setColour(juce::Colours::orange);
-    g.drawText(ru("| атака (спектр)"), odfArea.reduced(4, 0).translated(92.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText(ru(compactLegend ? "| спектр" : "| атака (спектр)"), odfArea.reduced(4, 0).translated(compactLegend ? 58.0f : 92.0f, 0.0f),
+               juce::Justification::topLeft);
     g.setColour(juce::Colour(0xffce93d8));
-    g.drawText(ru("| атака (голос)"), odfArea.reduced(4, 0).translated(194.0f, 0.0f), juce::Justification::topLeft);
+    g.drawText(ru(compactLegend ? "| голос" : "| атака (голос)"), odfArea.reduced(4, 0).translated(compactLegend ? 118.0f : 194.0f, 0.0f),
+               juce::Justification::topLeft);
 
     if (count_ == 0)
         return;

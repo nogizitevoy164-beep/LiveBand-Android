@@ -69,7 +69,7 @@ void drawMeter(juce::Graphics& g, juce::Rectangle<int> area, const juce::String&
     g.fillRect(bar.withWidth(juce::roundToInt(static_cast<float>(bar.getWidth()) * proportion)));
 
     g.setColour(juce::Colours::white);
-    g.drawText(levelDb <= meterFloorDb ? juce::String("silent") : juce::String(levelDb, 1) + " dB",
+    g.drawText(levelDb <= meterFloorDb ? ru("тишина") : juce::String(levelDb, 1) + " dB",
                valueArea, juce::Justification::centredRight);
 }
 
@@ -80,6 +80,20 @@ bool isMobileLayout(const juce::Component& component) noexcept
 #else
     return component.getWidth() < 720;
 #endif
+}
+
+juce::Rectangle<int> mobileContentArea(const juce::Component& component)
+{
+    auto area = component.getLocalBounds();
+    if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        const auto insets = display->safeAreaInsets;
+        area.removeFromTop(insets.getTop());
+        area.removeFromBottom(insets.getBottom());
+        area.removeFromLeft(insets.getLeft());
+        area.removeFromRight(insets.getRight());
+    }
+    return area.reduced(12, 8);
 }
 
 void drawMobileCard(juce::Graphics& g, juce::Rectangle<int> bounds)
@@ -266,7 +280,7 @@ void MainComponent::paint(juce::Graphics& g)
 
     if (mobile)
     {
-        auto cards = getLocalBounds().reduced(12, 8);
+        auto cards = mobileContentArea(*this);
         drawMobileCard(g, cards.removeFromTop(46));
         cards.removeFromTop(6);
         drawMobileCard(g, cards.removeFromTop(76));
@@ -288,7 +302,7 @@ void MainComponent::resized()
 {
     if (isMobileLayout(*this))
     {
-        auto area = getLocalBounds().reduced(12, 8);
+        auto area = mobileContentArea(*this);
         auto header = area.removeFromTop(46);
         advancedButton_.setButtonText(ru("Аудио"));
         advancedButton_.setBounds(header.removeFromRight(76).reduced(3));

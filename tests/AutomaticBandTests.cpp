@@ -47,6 +47,21 @@ TEST_CASE("VoiceActivityDetector calibrates, opens, and releases after silence")
     CHECK_FALSE(stopped.active);
 }
 
+TEST_CASE("VoiceActivityDetector opens for energetic unpitched speech")
+{
+    lb::VoiceActivityDetector vad;
+    vad.reset();
+    for (int i = 0; i < 220; ++i)
+        vad.process(i * 0.008, -60.0f, false, 0.0f);
+
+    lb::VoiceActivityDetector::Result result;
+    for (int i = 0; i < 30 && !result.active; ++i)
+        result = vad.process(1.8 + i * 0.008, -18.0f, false, 0.1f);
+
+    CHECK(result.active);
+    CHECK(result.started);
+}
+
 TEST_CASE("ChordEngine chooses the tonic from a diatonic sung bar")
 {
     lb::ChordEngine engine;
