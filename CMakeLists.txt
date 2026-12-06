@@ -154,7 +154,9 @@ if(LB_BUILD_APP)
             LB_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
     else()
         target_compile_definitions(LiveBand PRIVATE JUCE_ASIO=0 JUCE_WASAPI=0
-            JUCE_USE_ANDROID_OBOE=1)
+            JUCE_USE_ANDROID_OBOE=1
+            JUCE_PUSH_NOTIFICATIONS=1
+            JUCE_PUSH_NOTIFICATIONS_ACTIVITY="com/rmsl/juce/JuceActivity")
     endif()
 
     target_link_libraries(LiveBand
