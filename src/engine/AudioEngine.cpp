@@ -570,6 +570,16 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
         }
     };
 
+    const auto renderOrClear = [numSamples](SfizzInstrument& instrument, float* left, float* right) {
+        if (instrument.activeVoices() > 0)
+            instrument.render(left, right, numSamples);
+        else
+        {
+            juce::FloatVectorOperations::clear(left, numSamples);
+            juce::FloatVectorOperations::clear(right, numSamples);
+        }
+    };
+
     float* left = instrumentBuffer_.getWritePointer(0);
     float* right = instrumentBuffer_.getWritePointer(1);
     renderOrClear(instrument_, left, right);
