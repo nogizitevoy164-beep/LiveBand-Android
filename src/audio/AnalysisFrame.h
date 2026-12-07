@@ -21,6 +21,7 @@ struct AnalysisFrame
     float midiPitch = 0.0f;           // smoothed pitch in MIDI note numbers (69 = A4); 0 when unvoiced
     float periodicity = 0.0f;         // 0 to 1; how clearly pitched the frame is
     float rmsDb = -120.0f;            // level of the analysis window, dBFS
+    float brightness = 0.0f;          // 0 to 1; normalized spectral brightness of the voice
     float odf = 0.0f;                 // onset detection function
     float onsetStrength = 0.0f;       // > 0 when this frame reports an onset
     std::int64_t onsetSampleTime = 0; // when that onset happened, usually a few frames earlier

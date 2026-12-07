@@ -103,6 +103,7 @@ AnalysisFrame VocalAnalyzer::analyseFrame() noexcept
 
     // Spectral onsets. A detected peak belongs to the previous frame.
     const auto onset = onsetDetector_.process(centreRegion);
+    frame.brightness = onset.brightness;
     frame.odf = onset.odf;
     if (onset.onset && std::max(previousRmsDb_, frame.rmsDb) > settings_.gateDb)
         reportOnset(frame, frame.sampleTime - hopInput_, onset.strength, AnalysisFrame::energyOnset);

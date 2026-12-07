@@ -292,6 +292,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
     player_.prepare(sampleRate_); // a restart stops the band
     player_.setLayerMask(layerMask_.load());
     limiter_.prepare(sampleRate_);
+    voiceFollower_.prepare(sampleRate_);
     timeMap_.restart();
     probe_.prepare(sampleRate_);
     analyzer_.prepare(sampleRate_);
@@ -314,6 +315,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 
 void AudioEngine::audioDeviceStopped()
 {
+    voiceFollower_.reset();
     instrument_.allNotesOff();
     for (auto& part : parts_)
         part.instrument.allNotesOff();
@@ -491,6 +493,7 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
         }
     }
     analyzer_.process(analysisVoice, numSamples, [this](const AnalysisFrame& frame) {
+        voiceFollower_.setAnalysis(frame);
         if (!analysisFrames_.push(frame))
             droppedFrames_.fetch_add(1, std::memory_order_relaxed);
     });
@@ -570,6 +573,12 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
         part.currentGain = gain;
     }
     currentBandMasterGain_ = masterGain;
+
+    // This is the part that makes the result follow the performer rather than merely play
+    // an unrelated loop: pitch, level and brightness came from the same voice frame that
+    // was just analysed on the audio thread.
+    voiceFollower_.render(numOutputs > 0 && outputs[0] != nullptr ? outputs[0] + offset : nullptr,
+                          numOutputs > 1 && outputs[1] != nullptr ? outputs[1] + offset : nullptr, numSamples);
 
     // Click track, heard in the headphones only (it is not in input.wav).
     if (clickTrack_.isRunning())

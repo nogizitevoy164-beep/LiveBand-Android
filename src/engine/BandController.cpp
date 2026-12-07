@@ -236,7 +236,11 @@ void BandController::runAutomatic(const AnalysisFrame& frame, const TempoEstimat
     if (autoStarted_ && !autoFadingOut_ && (status.state == BandState::waiting || status.state == BandState::playing))
     {
         autoFadeGain_ = std::min(1.0f, autoFadeGain_ + static_cast<float>(dt / 0.75));
-        engine_.setBandMasterGain(autoFadeGain_);
+        // Make the arrangement breathe with the singer. A quiet phrase leaves room for
+        // the voice; a strong phrase brings the full groove forward without clipping the
+        // phone speaker.
+        const float vocalEnergy = std::clamp((frame.rmsDb + 48.0f) / 30.0f, 0.0f, 1.0f);
+        engine_.setBandMasterGain(autoFadeGain_ * (0.35f + 0.65f * vocalEnergy));
     }
     if (autoStarted_ && voice.stopped && !autoFadingOut_)
     {

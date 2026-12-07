@@ -32,6 +32,7 @@ public:
     struct Result
     {
         float odf = 0.0f;           // value for the frame just processed
+        float brightness = 0.0f;    // normalized spectral centroid of the frame
         bool onset = false;         // a peak was confirmed at the previous frame
         float strength = 0.0f;      // how far that peak rose above the threshold
     };

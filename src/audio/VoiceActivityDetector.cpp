@@ -41,8 +41,14 @@ VoiceActivityDetector::Result VoiceActivityDetector::process(double seconds, flo
     // Speech contains unvoiced consonants and can briefly defeat a pitch detector.  A
     // clearly energetic syllable is still voice, so it may start the band; the adaptive
     // gate above keeps ordinary room noise from doing the same.
-    const bool energeticSpeech = rmsDb >= gate + 6.0f;
-    const bool candidate = rmsDb >= gate && (pitched || periodicity >= 0.45f || energeticSpeech);
+    // A phone microphone can give a stable-looking YIN pitch for fan, handling and
+    // speaker leakage. Do not let that start a song by itself: a real voice must be
+    // clearly above the learned floor and have coherent periodicity, or be a loud
+    // unpitched syllable.
+    const bool levelEnough = rmsDb >= std::max(gate, -36.0f);
+    const bool pitchedVoice = pitched && periodicity >= 0.50f && rmsDb >= gate + 3.0f;
+    const bool energeticSpeech = rmsDb >= std::max(gate + 6.0f, -32.0f);
+    const bool candidate = levelEnough && (pitchedVoice || energeticSpeech);
 
     if (candidate)
     {

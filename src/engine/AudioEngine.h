@@ -9,6 +9,7 @@
 #include "common/TimeMap.h"
 #include "engine/SessionRecorder.h"
 #include "engine/SfizzInstrument.h"
+#include "engine/VoiceFollower.h"
 #include "music/ClickTrack.h"
 #include "music/Key.h"
 #include "music/PatternPlayer.h"
@@ -264,6 +265,7 @@ private:
     ClickTrack clickTrack_;
     PatternPlayer player_;
     Limiter limiter_;
+    VoiceFollower voiceFollower_;
     TimeMap timeMap_;
     SessionRecorder recorder_;
 

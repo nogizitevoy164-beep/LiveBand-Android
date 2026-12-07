@@ -91,6 +91,14 @@ OnsetDetector::Result OnsetDetector::process(const float* frame) noexcept
 
     // Spectral flux against the max-filtered reference frame, averaged over the bins.
     float odf = 0.0f;
+    float weightedMagnitude = 0.0f;
+    float totalMagnitude = 0.0f;
+    for (int k = firstBin_; k <= lastBin_; ++k)
+    {
+        const float magnitude = magnitudeScale_ * std::abs(spectrum_[static_cast<std::size_t>(k)]);
+        weightedMagnitude += magnitude * static_cast<float>(k - firstBin_);
+        totalMagnitude += magnitude;
+    }
     if (framesSeen_ >= settings_.referenceLag)
     {
         const auto& reference = logSpectra_[static_cast<std::size_t>((newestSpectrum_ + 1) % ringSize)];
@@ -124,6 +132,8 @@ OnsetDetector::Result OnsetDetector::process(const float* frame) noexcept
     // the last onset.
     Result result;
     result.odf = odf;
+    if (totalMagnitude > 1.0e-5f && lastBin_ > firstBin_)
+        result.brightness = std::clamp(weightedMagnitude / (totalMagnitude * static_cast<float>(lastBin_ - firstBin_)), 0.0f, 1.0f);
     const float candidate = recent_[1];
     if (candidate > recentThreshold_[1] && candidate > recent_[2] && candidate > recent_[3] && candidate >= recent_[0]
         && framesSinceOnset_ - 1 >= minInterOnsetFrames_)

@@ -1359,7 +1359,7 @@ void MainComponent::setUpBandControls()
     addAndMakeVisible(keyStatus_);
 
     bandGainSlider_.setRange(-30.0, 6.0, 0.5);
-    bandGainSlider_.setValue(settings->getDoubleValue(bandVolumeKey, 0.0), juce::dontSendNotification);
+    bandGainSlider_.setValue(settings->getDoubleValue(bandVolumeKey, -6.0), juce::dontSendNotification);
     bandGainSlider_.setTextValueSuffix(" dB");
     bandGainSlider_.setTextBoxStyle(juce::Slider::TextBoxRight, false, 64, 22);
     bandGainSlider_.setWantsKeyboardFocus(false);
