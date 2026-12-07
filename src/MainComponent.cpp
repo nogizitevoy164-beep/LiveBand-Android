@@ -23,7 +23,15 @@ constexpr auto bandKeysKey = "band.keys";
 constexpr auto bandPadKey = "band.pad";
 
 constexpr float meterFloorDb = -60.0f;
-constexpr float meterDecayDbPerTick = 1.5f; // at 30 Hz, about 45 dB per second
+// Android presents the JUCE surface as one full-screen bitmap.  Updating that
+// bitmap at 30 Hz makes mid-range phones queue frames faster than they can upload
+// them.  The audio analysis remains real-time; this is only the screen refresh.
+#if JUCE_ANDROID
+constexpr int uiTimerHz = 10;
+#else
+constexpr int uiTimerHz = 30;
+#endif
+constexpr float meterDecayDbPerTick = 45.0f / static_cast<float>(uiTimerHz);
 
 enum MeterId
 {
@@ -259,7 +267,7 @@ MainComponent::MainComponent()
     updateControls();
     setAdvancedVisible(false);
     updateReport();
-    startTimerHz(30);
+    startTimerHz(uiTimerHz);
 }
 
 MainComponent::~MainComponent()
