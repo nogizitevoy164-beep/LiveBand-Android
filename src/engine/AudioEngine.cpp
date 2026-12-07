@@ -576,9 +576,17 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
 
     // This is the part that makes the result follow the performer rather than merely play
     // an unrelated loop: pitch, level and brightness came from the same voice frame that
-    // was just analysed on the audio thread.
-    voiceFollower_.render(numOutputs > 0 && outputs[0] != nullptr ? outputs[0] + offset : nullptr,
-                          numOutputs > 1 && outputs[1] != nullptr ? outputs[1] + offset : nullptr, numSamples);
+    // was just analysed on the audio thread.  Keep it silent while the band is stopped;
+    // monitoring a file or microphone must never gain an extra synth layer by itself.
+    if (player_.state() != BandState::stopped)
+    {
+        voiceFollower_.render(numOutputs > 0 && outputs[0] != nullptr ? outputs[0] + offset : nullptr,
+                              numOutputs > 1 && outputs[1] != nullptr ? outputs[1] + offset : nullptr, numSamples);
+    }
+    else
+    {
+        voiceFollower_.reset();
+    }
 
     // Click track, heard in the headphones only (it is not in input.wav).
     if (clickTrack_.isRunning())
