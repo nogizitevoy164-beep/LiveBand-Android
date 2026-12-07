@@ -449,10 +449,23 @@ void AudioEngine::renderBand(std::int64_t chunkStart, int numSamples) noexcept
         layerRoutes_ = nextLayerRoutes_;
         routesChanged_ = false;
     }
-    // The instruments render even when the band has stopped, so the last notes ring out.
+    // sfizz still has measurable callback cost when renderBlock() is called with no
+    // voices.  On Android that idle work can starve JUCE's message/render thread before
+    // the singer has even started.  Clear silent buffers instead; keep rendering only
+    // while a released note is actually ringing.
+    const auto renderOrClear = [numSamples](SfizzInstrument& instrument, float* left, float* right) {
+        if (instrument.activeVoices() > 0)
+            instrument.render(left, right, numSamples);
+        else
+        {
+            juce::FloatVectorOperations::clear(left, numSamples);
+            juce::FloatVectorOperations::clear(right, numSamples);
+        }
+    };
+
     for (auto& part : parts_)
         if (part.instrument.isLoaded())
-            part.instrument.render(part.buffer.getWritePointer(0), part.buffer.getWritePointer(1), numSamples);
+            renderOrClear(part.instrument, part.buffer.getWritePointer(0), part.buffer.getWritePointer(1));
 }
 
 const float* AudioEngine::readFileInput(int numSamples) noexcept
@@ -559,7 +572,7 @@ void AudioEngine::processChunk(const float* mic, float* const* outputs, int numO
 
     float* left = instrumentBuffer_.getWritePointer(0);
     float* right = instrumentBuffer_.getWritePointer(1);
-    instrument_.render(left, right, numSamples);
+    renderOrClear(instrument_, left, right);
     mixStereo(left, right, 1.0f, 1.0f);
 
     const float masterGain = bandMasterGain_.load(std::memory_order_relaxed);
