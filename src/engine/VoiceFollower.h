@@ -3,6 +3,7 @@
 #include "audio/AnalysisFrame.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace lb
@@ -17,6 +18,10 @@ public:
     void prepare(double sampleRate) noexcept
     {
         sampleRate_ = std::max(sampleRate, 1.0);
+        constexpr double twoPi = 6.28318530717958647692;
+        for (int i = 0; i < wavetableSize; ++i)
+            wavetable_[static_cast<std::size_t>(i)] = static_cast<float>(
+                std::sin(twoPi * static_cast<double>(i) / static_cast<double>(wavetableSize)));
         reset();
     }
 
@@ -70,9 +75,13 @@ public:
                 phase_ -= twoPi * std::floor(phase_ / twoPi);
             }
 
-            const float fundamental = static_cast<float>(std::sin(phase_));
-            const float second = static_cast<float>(std::sin(phase_ * 2.0));
-            const float third = static_cast<float>(std::sin(phase_ * 3.0));
+            // The voice layer runs on the Android audio callback.  Interpolating a small
+            // precomputed table keeps pitch-following cheap enough for mid-range phones;
+            // calling sin() three times for every sample made the UI and audio compete.
+            const float cycles = static_cast<float>(phase_ / twoPi);
+            const float fundamental = lookup(cycles);
+            const float second = lookup(cycles * 2.0f);
+            const float third = lookup(cycles * 3.0f);
             const float tone = fundamental * (0.80f - 0.25f * brightness_) + second * (0.16f + 0.18f * brightness_)
                                + third * (0.04f + 0.12f * brightness_);
             const float sample = tone * gain_;
@@ -83,6 +92,19 @@ public:
     }
 
 private:
+    static constexpr int wavetableSize = 2048;
+
+    float lookup(float cycles) const noexcept
+    {
+        cycles -= std::floor(cycles);
+        const float position = cycles * static_cast<float>(wavetableSize);
+        const int index = static_cast<int>(position) & (wavetableSize - 1);
+        const float fraction = position - static_cast<float>(static_cast<int>(position));
+        const float a = wavetable_[static_cast<std::size_t>(index)];
+        const float b = wavetable_[static_cast<std::size_t>((index + 1) & (wavetableSize - 1))];
+        return a + (b - a) * fraction;
+    }
+
     double sampleRate_ = 48000.0;
     double phase_ = 0.0;
     float frequency_ = 0.0f;
@@ -91,6 +113,7 @@ private:
     float targetGain_ = 0.0f;
     float brightness_ = 0.35f;
     float targetBrightness_ = 0.35f;
+    std::array<float, wavetableSize> wavetable_ {};
 };
 
 } // namespace lb
