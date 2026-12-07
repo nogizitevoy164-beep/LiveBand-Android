@@ -11,7 +11,9 @@ import java.io.InputStream;
 
 /** Installs the bundled SFZ/MIDI assets into a filesystem location that sfizz can read. */
 public final class LiveBandApplication extends JuceApp {
-    private static final String ASSET_VERSION = ".liveband-assets-v1";
+    // Bump this whenever bundled SFZ files change so an installed app refreshes
+    // its private copy instead of continuing to use stale assets.
+    private static final String ASSET_VERSION = ".liveband-assets-v2";
 
     @Override
     public void onCreate() {
