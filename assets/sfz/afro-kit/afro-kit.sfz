@@ -5,7 +5,8 @@
 // download those samples with tools/python/fetch_assets.py.
 
 <control>
-hint_ram_based=1
+// Keep the kit streamed on mobile devices.  The default preload window is
+// enough for live playing and avoids copying the complete kit into RAM.
 
 <global>
 loop_mode=one_shot

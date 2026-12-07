@@ -4,7 +4,8 @@
 // One velocity layer; download the samples with tools/python/fetch_assets.py.
 
 <control>
-hint_ram_based=1
+// The piano is streamed instead of being fully resident in RAM.  This is
+// important on Android, where loading the complete instrument blocks startup.
 
 <global>
 ampeg_attack=0.002

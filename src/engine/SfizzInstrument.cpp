@@ -6,13 +6,22 @@ namespace lb
 {
 namespace
 {
+#if defined(__ANDROID__)
+constexpr int voicesPerInstrument = 32;
+constexpr unsigned preloadFrames = 32768;
+#else
 constexpr int voicesPerInstrument = 64;
+constexpr unsigned preloadFrames = 8192;
+#endif
 }
 
 SfizzInstrument::SfizzInstrument()
     : synth_(std::make_unique<sfz::Sfizz>())
 {
     synth_->setNumVoices(voicesPerInstrument);
+    // Keep a useful attack-time cache without making the Android process hold
+    // every sample in memory.  The SFZ files opt into streaming on mobile.
+    synth_->setPreloadSize(preloadFrames);
 }
 
 SfizzInstrument::~SfizzInstrument() = default;
